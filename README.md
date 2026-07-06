@@ -59,7 +59,7 @@ AirGate Anthropic 是 [airgate-core](https://github.com/DouDOU-start/airgate-cor
                               resolveBaseURL() -----> 上游 API
                                                         |
                                                         v
-                                                  ForwardResult
+                                                  ForwardOutcome
                                             +-------+--------+
                                         token 用量      账号状态反馈
                                         fillCost()     Core 更新账号
@@ -121,6 +121,7 @@ AirGate Anthropic 是 [airgate-core](https://github.com/DouDOU-start/airgate-cor
 
 | 模型 ID | 上下文 | 最大输出 | 输入价格 | 缓存价格 | 输出价格 |
 |---------|--------|---------|---------|---------|---------|
+| claude-fable-5 | 1M | 128K | $10.0 | $1.0 | $50.0 |
 | claude-opus-4-8 | 1M | 128K | $5.0 | $0.5 | $25.0 |
 | claude-opus-4-7 | 1M | 128K | $5.0 | $0.5 | $25.0 |
 | claude-opus-4-6 | 1M | 128K | $5.0 | $0.5 | $25.0 |
@@ -193,23 +194,27 @@ airgate-claude/
 │   ├── main.go                            # gRPC 插件入口
 │   ├── cmd/
 │   │   ├── devserver/main.go              # 开发服务器（模拟 core）
-│   │   └── genmanifest/main.go            # plugin.yaml 生成器
+│   │   ├── genmanifest/main.go            # plugin.yaml 生成器
+│   │   └── fp/                            # uTLS 指纹抓取/校验工具（make fp-capture / fp-verify）
 │   └── internal/gateway/
 │       ├── gateway.go                     # GatewayPlugin 接口实现 + HandleRequest 端点
 │       ├── metadata.go                    # 插件元信息（账号类型、路由、Widget）
 │       ├── forward.go                     # 转发分发：apikey / oauth / session_key / setup_token
 │       ├── stream.go                      # SSE 流式响应透传 + usage 提取
 │       ├── models.go                      # 模型注册表 + LookupModel + fillCost
-│       ├── headers.go                     # 认证头、Beta Header、Claude Code 伪装头
-│       ├── errors.go                      # 错误分类、AccountStatus 推断、JSON 错误提取
+│       ├── outcome.go / errors.go         # ForwardOutcome 判决、错误分类、AccountStatus 推断
+│       ├── headers.go / sanitize.go / cc_validator.go # 认证头、Beta Header、Claude Code 伪装头与请求脱敏/校验
 │       ├── oauth.go                       # OAuth PKCE 流程、Session Key 交换、Token 刷新
 │       ├── oauth_handler.go               # DevServer 用 OAuth/Console HTTP handler
+│       ├── session.go / sidecar.go        # session-key 管理、sidecar 辅助进程
 │       ├── token_manager.go               # 进程内 Token 刷新锁（mutex + double-check + 重试）
 │       ├── transport_pool.go              # HTTP Transport 连接池（标准 + uTLS 指纹）
-│       ├── tlsfingerprint.go              # uTLS JA3 指纹配置（模拟 Claude CLI 2.x）
+│       ├── tlsfingerprint.go              # uTLS JA3 指纹配置（模拟 Claude CLI 2.x，baseline 见 baselines/）
+│       ├── account_usage.go               # 账号用量窗口
 │       └── assets.go                      # WebAssetsProvider，embed webdist
-├── web/                                   # 前端（账号表单 Widget）
-│   └── src/components/AccountForm.tsx     # 四种账号类型表单 + OAuth 引导面板
+├── web/                                   # 前端 Widget（单 index.js bundle）
+│   └── src/components/                    # AccountForm / AccountIdentity / UsageWindow
+│                                          # / UsageMetricDetail / UsageModelMeta / UsageCostDetail / ClaudeIcon
 ├── plugin.yaml                            # genmanifest 自动生成
 └── README.md
 ```
